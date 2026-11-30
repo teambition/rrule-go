@@ -13,12 +13,13 @@ const (
 	MAXYEAR = 9999
 )
 
-// The BYHOUR/BYMINUTE/BYSECOND filters of the sub-daily frequencies only look
-// at the wall-clock time of day, which has a finite number of distinct values.
-// The stepping that chases those filters is deterministic in the wall-clock
-// time of day, so a loop that ran through one full day's worth of states
-// without matching can never match: every later step revisits a state that has
-// already been rejected by the same filter.
+// Each of the sub-daily stepping loops breaks on some subset of BYHOUR /
+// BYMINUTE / BYSECOND, and those filters only look at the wall-clock time of
+// day, which has a finite number of distinct values. The stepping that chases
+// them is deterministic in the wall-clock time of day, so a loop that ran
+// through one full day's worth of states without matching can never match:
+// every later step revisits a state that has already been rejected by the same
+// filter.
 const (
 	statesPerDayHourly   = 24
 	statesPerDayMinutely = 24 * 60

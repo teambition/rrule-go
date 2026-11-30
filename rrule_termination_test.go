@@ -51,9 +51,8 @@ func TestUnsatisfiableSubDailyRulesTerminateEmpty(t *testing.T) {
 		dtstart time.Time
 	}{
 		{
-			// Field values are individually reachable, but the step of 32
-			// minutes only ever lands on minutes ≡ 3 (mod 4) from :15, so
-			// neither BYMINUTE=0 nor BYMINUTE=32 can ever match.
+			// A 32-minute step from :15 only lands on minutes ≡ 3 (mod 4), so neither
+			// BYMINUTE=0 nor BYMINUTE=32 can ever match.
 			name:    "minutely interval misses every byminute",
 			rule:    "FREQ=MINUTELY;INTERVAL=32;BYHOUR=9,10,11,12,13,14,15;BYMINUTE=0,32;BYSECOND=0",
 			dtstart: time.Date(2026, 11, 30, 8, 15, 0, 0, time.UTC),
@@ -69,11 +68,12 @@ func TestUnsatisfiableSubDailyRulesTerminateEmpty(t *testing.T) {
 			dtstart: time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC),
 		},
 		{
-			// Every field is reachable on its own, but "hour is 10" and "the
-			// 90-minute lattice anchored at 08:15" never hold at the same
-			// moment: the lattice only visits 08, 09, 11, 12, 14, 15, ...
+			// Both fields do occur on their own: the 90-minute lattice visits hour 9
+			// (at 09:45) and minute 15 (at 08:15, 11:15, …). They never hold at the
+			// same instant, though — hour 9 only ever arrives at :45 — so a bound that
+			// only looked at one field would answer this rule wrongly.
 			name:    "combination of individually reachable fields is unreachable",
-			rule:    "FREQ=MINUTELY;INTERVAL=90;BYHOUR=10",
+			rule:    "FREQ=MINUTELY;INTERVAL=90;BYHOUR=9;BYMINUTE=15",
 			dtstart: time.Date(2026, 11, 30, 8, 15, 0, 0, time.UTC),
 		},
 	}
@@ -159,6 +159,58 @@ func TestReachableSubDailyRulesStillProduce(t *testing.T) {
 
 			if got := allWithin(t, r); !timesEqual(got, c.want) {
 				t.Errorf("get %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// The bound must admit the last step that can still match, not one less: a rule
+// whose first occurrence sits exactly N steps (24 / 1440 / 86400) after the loop
+// starts is pinned here. It starts on a Monday excluded by BYDAY, so the run also
+// covers the "jump to one iteration before next day" pre-step, and the loop then
+// has to walk the whole of Tuesday before its last state matches.
+func TestSubDailyBoundsAdmitTheLastReachableStep(t *testing.T) {
+	cases := []struct {
+		name string
+		rule string
+		want time.Time
+	}{
+		{
+			// 24 hourly states: Tuesday ends at hour 23.
+			name: "hourly",
+			rule: "FREQ=HOURLY;BYHOUR=23;BYDAY=TU;COUNT=1",
+			want: time.Date(2026, 12, 1, 23, 0, 0, 0, time.UTC),
+		},
+		{
+			// 1440 minutely states: the last one of Tuesday is 23:59.
+			name: "minutely",
+			rule: "FREQ=MINUTELY;BYHOUR=23;BYMINUTE=59;BYDAY=TU;COUNT=1",
+			want: time.Date(2026, 12, 1, 23, 59, 0, 0, time.UTC),
+		},
+		{
+			// 86400 secondly states: the last one of Tuesday is 23:59:59.
+			name: "secondly",
+			rule: "FREQ=SECONDLY;BYHOUR=23;BYMINUTE=59;BYSECOND=59;BYDAY=TU;COUNT=1",
+			want: time.Date(2026, 12, 1, 23, 59, 59, 0, time.UTC),
+		},
+	}
+
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			opt, err := StrToROption(c.rule)
+			if err != nil {
+				t.Fatalf("StrToROption(%q) returned %v", c.rule, err)
+			}
+			// 2026-11-30 is a Monday.
+			opt.Dtstart = time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+			r, err := NewRRule(*opt)
+			if err != nil {
+				t.Fatalf("NewRRule(%q) returned %v", c.rule, err)
+			}
+
+			if got := allWithin(t, r); !timesEqual(got, []time.Time{c.want}) {
+				t.Errorf("get %v, want exactly %v", got, c.want)
 			}
 		})
 	}

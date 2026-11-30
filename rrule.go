@@ -734,7 +734,8 @@ func (iterator *rIterator) generate() {
 				// Jump to one iteration before next day
 				iterator.hour += ((23 - iterator.hour) / r.interval) * r.interval
 			}
-			for {
+			matched := false
+			for steps := 0; steps < statesPerDayHourly; steps++ {
 				iterator.hour += r.interval
 				div, mod := divmod(iterator.hour, 24)
 				if div != 0 {
@@ -743,8 +744,13 @@ func (iterator *rIterator) generate() {
 					fixday = true
 				}
 				if len(r.byhour) == 0 || contains(r.byhour, iterator.hour) {
+					matched = true
 					break
 				}
+			}
+			if !matched {
+				iterator.exhaust(r)
+				return
 			}
 			iterator.ii.fillTimeSet(&iterator.timeset, r.freq, iterator.hour, iterator.minute, iterator.second)
 		} else if r.freq == MINUTELY {
@@ -752,7 +758,8 @@ func (iterator *rIterator) generate() {
 				// Jump to one iteration before next day
 				iterator.minute += ((1439 - (iterator.hour*60 + iterator.minute)) / r.interval) * r.interval
 			}
-			for {
+			matched := false
+			for steps := 0; steps < statesPerDayMinutely; steps++ {
 				iterator.minute += r.interval
 				div, mod := divmod(iterator.minute, 60)
 				if div != 0 {
@@ -767,8 +774,13 @@ func (iterator *rIterator) generate() {
 				}
 				if (len(r.byhour) == 0 || contains(r.byhour, iterator.hour)) &&
 					(len(r.byminute) == 0 || contains(r.byminute, iterator.minute)) {
+					matched = true
 					break
 				}
+			}
+			if !matched {
+				iterator.exhaust(r)
+				return
 			}
 			iterator.ii.fillTimeSet(&iterator.timeset, r.freq, iterator.hour, iterator.minute, iterator.second)
 		} else if r.freq == SECONDLY {
@@ -776,7 +788,8 @@ func (iterator *rIterator) generate() {
 				// Jump to one iteration before next day
 				iterator.second += (((86399 - (iterator.hour*3600 + iterator.minute*60 + iterator.second)) / r.interval) * r.interval)
 			}
-			for {
+			matched := false
+			for steps := 0; steps < statesPerDaySecondly; steps++ {
 				iterator.second += r.interval
 				div, mod := divmod(iterator.second, 60)
 				if div != 0 {
@@ -797,8 +810,13 @@ func (iterator *rIterator) generate() {
 				if (len(r.byhour) == 0 || contains(r.byhour, iterator.hour)) &&
 					(len(r.byminute) == 0 || contains(r.byminute, iterator.minute)) &&
 					(len(r.bysecond) == 0 || contains(r.bysecond, iterator.second)) {
+					matched = true
 					break
 				}
+			}
+			if !matched {
+				iterator.exhaust(r)
+				return
 			}
 			iterator.ii.fillTimeSet(&iterator.timeset, r.freq, iterator.hour, iterator.minute, iterator.second)
 		}
@@ -823,6 +841,13 @@ func (iterator *rIterator) generate() {
 			}
 		}
 	}
+}
+
+// exhaust marks the rule as fully enumerated, the same terminal state the
+// MAXYEAR bound produces: there are no more occurrences to report.
+func (iterator *rIterator) exhaust(r *RRule) {
+	r.len = iterator.total
+	iterator.finished = true
 }
 
 func (iterator *rIterator) fillDaySetMonotonic(start, end int) {

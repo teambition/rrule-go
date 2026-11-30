@@ -13,6 +13,18 @@ const (
 	MAXYEAR = 9999
 )
 
+// The BYHOUR/BYMINUTE/BYSECOND filters of the sub-daily frequencies only look
+// at the wall-clock time of day, which has a finite number of distinct values.
+// The stepping that chases those filters is deterministic in the wall-clock
+// time of day, so a loop that ran through one full day's worth of states
+// without matching can never match: every later step revisits a state that has
+// already been rejected by the same filter.
+const (
+	statesPerDayHourly   = 24
+	statesPerDayMinutely = 24 * 60
+	statesPerDaySecondly = 24 * 60 * 60
+)
+
 // Next is a generator of time.Time.
 // It returns false of Ok if there is no value to generate.
 type Next func() (value time.Time, ok bool)

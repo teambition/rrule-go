@@ -3705,8 +3705,8 @@ func TestWkStIntervalSU(t *testing.T) {
 }
 
 func TestDTStart(t *testing.T) {
-	dt := time.Now().UTC().Truncate(time.Second)
-	r, _ := NewRRule(ROption{Freq: YEARLY, Count: 3})
+	dt := time.Date(1997, 9, 2, 9, 0, 0, 0, time.UTC)
+	r, _ := NewRRule(ROption{Freq: YEARLY, Count: 3, Dtstart: dt})
 	want := []time.Time{dt, dt.AddDate(1, 0, 0), dt.AddDate(2, 0, 0)}
 	value := r.All()
 	if !timesEqual(value, want) {
@@ -3859,17 +3859,15 @@ func TestBetweenInc(t *testing.T) {
 }
 
 func TestAllWithDefaultUtil(t *testing.T) {
-	r, _ := NewRRule(ROption{Freq: YEARLY,
-		Dtstart: time.Date(1997, 9, 2, 9, 0, 0, 0, time.UTC)})
-
-	value := r.All()
-	if len(value) > 300 || len(value) < 200 {
-		t.Errorf("No default Util time")
-	}
-
-	r, _ = NewRRule(ROption{Freq: YEARLY})
-	if len(r.All()) != len(value) {
-		t.Errorf("No default Util time")
+	for _, opt := range []ROption{
+		{Freq: YEARLY, Dtstart: time.Date(1997, 9, 2, 9, 0, 0, 0, time.UTC)},
+		// Select a day that occurs every year, even when DTSTART defaults to February 29.
+		{Freq: YEARLY, Byyearday: []int{1}},
+	} {
+		r, _ := NewRRule(opt)
+		if n := len(r.All()); n > 300 || n < 200 {
+			t.Errorf("got %d yearly occurrences for %+v with default UNTIL, want 200 to 300", n, opt)
+		}
 	}
 }
 
